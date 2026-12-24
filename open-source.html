@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Source &amp; LGPL Compliance — Mate</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div>
+    <p><a href="index.html">&larr; Back to Mate</a></p>
+    <h1>Open Source &amp; LGPL Compliance</h1>
+    <p class="meta">Last updated: December 24, 2026 &middot; Developer: Tsz Ho Tsai (Louis)</p>
+    <hr>
+
+    <h2>1. Overview</h2>
+    <p>
+      <strong>Mate</strong> is a proprietary, closed-source media player for Android developed
+      by Tsz Ho Tsai (Louis). To deliver fast local audio/video decoding and ASS/SSA subtitle
+      rendering, Mate integrates selected open-source native libraries under permissive and
+      weak-copyleft (LGPL v2.1+) licenses.
+    </p>
+    <p>
+      Mate's own application code remains closed-source. Only the LGPL-licensed native libraries
+      listed below are governed by the GNU Lesser General Public License v2.1 (or later).
+    </p>
+
+    <h2>2. LGPL-2.1 Dynamically Linked Libraries</h2>
+    <p>
+      In accordance with GNU LGPL v2.1, the following libraries are compiled and packaged as
+      standalone, dynamically linked shared objects (<code>.so</code> files) for
+      <code>arm64-v8a</code> and <code>armeabi-v7a</code> with 16 KB ELF page alignment,
+      allowing relinking/replacement:
+    </p>
+    <ul>
+      <li>
+        <strong>FFmpeg <code>7.1.6</code></strong> (GNU LGPL v2.1+) — Built as decoder-only
+        shared libraries (<code>libavutil.so</code>, <code>libavcodec.so</code>,
+        <code>libswresample.so</code>) with <code>--disable-gpl --disable-nonfree
+        --disable-version3 --enable-shared --disable-static</code>. The <code>eac3</code>,
+        <code>truehd</code>, <code>mlp</code>, and <code>ac4</code> decoders are excluded, and
+        DTS-HD MA lossless (<code>XLL</code> / <code>dca_xll.o</code>) is stripped so only
+        Core DTS (<code>dca_core.o</code>) is compiled.
+      </li>
+      <li>
+        <strong>FriBidi <code>1.0.18</code></strong> (GNU LGPL v2.1+) — Built and linked as a
+        standalone shared library (<code>libfribidi.so</code>). It is not statically linked
+        into <code>libass.so</code>.
+      </li>
+    </ul>
+
+    <h2>3. Build Scripts &amp; Reproducibility</h2>
+    <p>
+      The exact Android NDK cross-compile scripts used to produce these shared libraries are
+      published in this site's <a href="lgpl/README.md"><code>lgpl/</code></a> directory:
+    </p>
+    <ul>
+      <li><a href="lgpl/build-lgpl-ffmpeg.sh"><code>lgpl/build-lgpl-ffmpeg.sh</code></a> — FFmpeg <code>7.1.6</code> (LGPL-2.1+)</li>
+      <li><a href="lgpl/build-libass.sh"><code>lgpl/build-libass.sh</code></a> — FriBidi <code>1.0.18</code> (LGPL-2.1+), libass <code>0.17.5</code> (ISC), HarfBuzz <code>15.2.0</code> (MIT), and FreeType <code>2.15.0</code> (FTL)</li>
+    </ul>
+
+    <h2>4. Pinned Upstream Sources &amp; SHA-256 Checksums</h2>
+    <p>
+      All upstream source tarballs are pinned by version and verified with SHA-256 checksums
+      during builds:
+    </p>
+    <ul>
+      <li>
+        <strong>FFmpeg <code>7.1.6</code></strong> (LGPL-2.1+) &mdash;
+        <code>ffmpeg-7.1.6.tar.xz</code><br>
+        <span class="meta">SHA-256: <code>d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f</code></span><br>
+        <span class="meta">Upstream: <a href="https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz">ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz</a></span>
+      </li>
+      <li>
+        <strong>FriBidi <code>1.0.18</code></strong> (LGPL-2.1+) &mdash;
+        <code>fribidi-1.0.18.tar.xz</code><br>
+        <span class="meta">SHA-256: <code>1de5e8073d035388b71d0b2d452b1da1f8caeea8a7702997b401fe1b6250727f</code></span><br>
+        <span class="meta">Upstream: <a href="https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz">github.com/fribidi/fribidi (v1.0.18)</a></span>
+      </li>
+      <li>
+        <strong>dav1d <code>1.5.5</code></strong> (BSD-2-Clause) &mdash;
+        <code>dav1d-1.5.5.tar.xz</code><br>
+        <span class="meta">SHA-256: <code>ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e</code></span><br>
+        <span class="meta">Upstream: <a href="https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz">downloads.videolan.org/pub/videolan/dav1d/1.5.5</a></span>
+      </li>
+      <li>
+        <strong>libass <code>0.17.5</code></strong> (ISC) &mdash;
+        <code>libass-0.17.5.tar.xz</code><br>
+        <span class="meta">SHA-256: <code>2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc</code></span><br>
+        <span class="meta">Upstream: <a href="https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz">github.com/libass/libass (0.17.5)</a></span>
+      </li>
+      <li>
+        <strong>HarfBuzz <code>15.2.0</code></strong> (MIT) &mdash;
+        <code>harfbuzz-15.2.0.tar.xz</code><br>
+        <span class="meta">SHA-256: <code>e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb</code></span><br>
+        <span class="meta">Upstream: <a href="https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz">github.com/harfbuzz/harfbuzz (15.2.0)</a></span>
+      </li>
+      <li>
+        <strong>FreeType <code>2.15.0</code></strong> (FreeType License / FTL) &mdash;
+        <code>freetype-2.15.0.tar.xz</code><br>
+        <span class="meta">SHA-256: <code>93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5</code></span><br>
+        <span class="meta">Upstream: <a href="https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz">download.savannah.gnu.org/releases/freetype</a></span>
+      </li>
+    </ul>
+
+    <h2>5. Corresponding Source Requests &amp; Contact</h2>
+    <p>
+      For full source archives or questions regarding Mate's LGPL-2.1 compliance, contact:
+      <a href="mailto:louis993546+mate@gmail.com">louis993546+mate@gmail.com</a>.
+      You can review the full text of the GNU Lesser General Public License v2.1 at
+      <a href="https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html">gnu.org/licenses/old-licenses/lgpl-2.1.html</a>.
+    </p>
+
+    <hr>
+    <p class="meta">&copy; 2026 Tsz Ho Tsai (Louis)</p>
+  </div>
+</body>
+</html>
