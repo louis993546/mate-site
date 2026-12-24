@@ -7,13 +7,16 @@
 # LICENSING & PATENT NOTES:
 #   - Configured strictly as LGPL-2.1 (--disable-gpl --disable-nonfree
 #     --disable-version3 --enable-shared --disable-static).
-#   - EXCLUDED decoders (patent risk without Dolby/DTS licenses):
-#       eac3, truehd, mlp, ac4
-#   - STRIPPED extension inside `dca` (Core DTS):
-#       DTS-HD MA lossless (XLL / dca_xll.o) is patched out before building
-#       so only Core DTS (`dca_core.o`) is compiled into libavcodec.so.
+#   - EXCLUDED decoders (patent risk without Dolby/DTS licenses, or redundant
+#     with platform decoders on API 26+):
+#       eac3, truehd, mlp, ac4, aac
+#   - STRIPPED extensions inside `dca` (Core DTS):
+#       DTS-HD MA lossless (XLL / dca_xll.o) and DTS Express (LBR / dca_lbr.o)
+#       are patched out before building so only Core DTS (`dca_core.o`) is
+#       compiled into libavcodec.so. In addition, ffmpeg_jni.cc sets
+#       core_only=1 at runtime so DTS-HD HRA (XBR/XXCH/X96) is disabled too.
 #       DTS-HD streams with a Core substream fall back to Core DTS 5.1;
-#       coreless XLL streams return AVERROR_PATCHWELCOME.
+#       coreless XLL/LBR streams return AVERROR_PATCHWELCOME.
 #       Still confirm final patent/licensing posture with IP counsel before
 #       commercial Play Store launch.
 #
@@ -35,12 +38,16 @@ FFMPEG_TARBALL="ffmpeg-${FFMPEG_VERSION}.tar.xz"
 FFMPEG_URL="https://ffmpeg.org/releases/${FFMPEG_TARBALL}"
 FFMPEG_SHA256="d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f"
 
+TMP_BASE="${TMPDIR:-/tmp}"
+TMP_BASE="${TMP_BASE%/}"
+
 API_LEVEL="${API_LEVEL:-26}"
 ABIS="${ABIS:-arm64-v8a armeabi-v7a}"
-WORK_DIR="${WORK_DIR:-/private/var/folders/b_/pppmlngs3bl29wq_8sszhcs00000gn/T/opencode/lgpl-ffmpeg-build}"
-OUT_DIR="${OUT_DIR:-/private/var/folders/b_/pppmlngs3bl29wq_8sszhcs00000gn/T/opencode/lgpl-ffmpeg-out}"
+WORK_DIR="${WORK_DIR:-$TMP_BASE/mate-lgpl-ffmpeg-build}"
+OUT_DIR="${OUT_DIR:-$TMP_BASE/mate-lgpl-ffmpeg-out}"
 
-DEFAULT_NDK="/Users/louis/Library/Android/sdk/ndk/30.0.16248370"
+DEFAULT_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+DEFAULT_NDK="${DEFAULT_SDK:+$DEFAULT_SDK/ndk/30.0.16248370}"
 ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$DEFAULT_NDK}}"
 
 if [[ ! -d "$ANDROID_NDK_HOME" ]]; then
@@ -81,9 +88,9 @@ if [[ -z "${JOBS:-}" ]]; then
 fi
 
 # Approved royalty-free / expired-patent audio decoders ONLY.
-# Explicitly EXCLUDED: eac3, truehd, mlp, ac4.
-# `dca` is patched below to strip XLL (DTS-HD MA lossless) so only Core DTS
-# is compiled into libavcodec.so.
+# Explicitly EXCLUDED: eac3, truehd, mlp, ac4, aac.
+# `dca` is patched below to strip XLL (DTS-HD MA lossless) and LBR (DTS Express)
+# so only Core DTS is compiled into libavcodec.so.
 ENABLED_DECODERS=(
   ac3
   dca
@@ -92,7 +99,6 @@ ENABLED_DECODERS=(
   vorbis
   alac
   mp3
-  aac
   pcm_s16le
   pcm_s24le
   pcm_s32le
@@ -156,16 +162,18 @@ if [[ ! -d "$SRC_DIR" ]]; then
   tar -xf "$TARBALL_PATH" -C "$WORK_DIR"
 fi
 
-patch_disable_dca_xll() {
+patch_disable_dca_extensions() {
   local dcadec="$SRC_DIR/libavcodec/dcadec.c"
   local makefile="$SRC_DIR/libavcodec/Makefile"
 
-  if grep -q "MATE_DCA_XLL_DISABLED" "$dcadec" && ! grep -q "dca_xll\.o" "$makefile"; then
-    echo "==> DTS-HD XLL strip patch already applied (idempotent skip)"
+  if grep -q "MATE_DCA_XLL_DISABLED" "$dcadec" \
+    && grep -q "MATE_DCA_LBR_DISABLED" "$dcadec" \
+    && ! grep -qE "dca_(xll|lbr)\.o" "$makefile"; then
+    echo "==> DTS-HD XLL and DTS Express LBR strip patch already applied (idempotent skip)"
     return 0
   fi
 
-  echo "==> Applying minimal patch to strip DTS-HD MA lossless (dca_xll)"
+  echo "==> Applying minimal patch to strip DTS-HD MA lossless (dca_xll) and DTS Express (dca_lbr)"
   python3 - "$makefile" "$dcadec" <<'PY'
 import sys
 
@@ -174,20 +182,27 @@ makefile_path, dcadec_path = sys.argv[1], sys.argv[2]
 with open(makefile_path, "r", encoding="utf-8") as f:
     makefile = f.read()
 
-old_mk = "                                          dca_core.o dca_exss.o dca_xll.o dca_lbr.o \\\n"
-new_mk = "                                          dca_core.o dca_exss.o dca_lbr.o \\\n"
-if old_mk not in makefile:
-    if new_mk in makefile:
-        pass
-    else:
-        raise SystemExit(f"ERROR: unexpected libavcodec/Makefile layout around dca_xll.o in {makefile_path}")
-else:
-    makefile = makefile.replace(old_mk, new_mk, 1)
+target_mk = "                                          dca_core.o dca_exss.o \\\n"
+old_mks = [
+    "                                          dca_core.o dca_exss.o dca_xll.o dca_lbr.o \\\n",
+    "                                          dca_core.o dca_exss.o dca_lbr.o \\\n",
+]
+if target_mk not in makefile:
+    replaced = False
+    for old_mk in old_mks:
+        if old_mk in makefile:
+            makefile = makefile.replace(old_mk, target_mk, 1)
+            replaced = True
+            break
+    if not replaced:
+        raise SystemExit(f"ERROR: unexpected libavcodec/Makefile layout around dca_xll.o/dca_lbr.o in {makefile_path}")
     with open(makefile_path, "w", encoding="utf-8") as f:
         f.write(makefile)
 
 with open(dcadec_path, "r", encoding="utf-8") as f:
     dcadec = f.read()
+
+changed = False
 
 if "MATE_DCA_XLL_DISABLED" not in dcadec:
     old_parse = """        // Parse XLL component in EXSS
@@ -206,9 +221,9 @@ if "MATE_DCA_XLL_DISABLED" not in dcadec:
 
     new_parse = """        // MATE_DCA_XLL_DISABLED: DTS-HD MA lossless (XLL) decoding is stripped.
         // Skip XLL cleanly so DTS-HD streams fall back to Core DTS; return
-        // AVERROR_PATCHWELCOME if no Core/LBR substream is present.
+        // AVERROR_PATCHWELCOME if no Core substream is present.
         if (asset && (asset->extension_mask & DCA_EXSS_XLL)) {
-            if (!(s->packet & DCA_PACKET_CORE) && !(asset->extension_mask & DCA_EXSS_LBR)) {
+            if (!(s->packet & DCA_PACKET_CORE)) {
                 av_log(avctx, AV_LOG_WARNING,
                        "DTS-HD XLL lossless decoding is disabled in this build\\n");
                 return AVERROR_PATCHWELCOME;
@@ -269,13 +284,67 @@ if "MATE_DCA_XLL_DISABLED" not in dcadec:
     if old_close not in dcadec:
         raise SystemExit(f"ERROR: could not locate ff_dca_xll_close call in {dcadec_path}")
     dcadec = dcadec.replace(old_close, "", 1)
+    changed = True
 
+if "MATE_DCA_LBR_DISABLED" not in dcadec:
+    # Tighten the XLL core-only guard if it still referenced DCA_EXSS_LBR.
+    old_xll_guard = "            if (!(s->packet & DCA_PACKET_CORE) && !(asset->extension_mask & DCA_EXSS_LBR)) {"
+    new_xll_guard = "            if (!(s->packet & DCA_PACKET_CORE)) {"
+    if old_xll_guard in dcadec:
+        dcadec = dcadec.replace(old_xll_guard, new_xll_guard, 1)
+
+    old_lbr_parse = """        // Parse LBR component in EXSS
+        if (asset && (asset->extension_mask & DCA_EXSS_LBR)) {
+            if ((ret = ff_dca_lbr_parse(&s->lbr, input, asset)) < 0) {
+                if (ret == AVERROR(ENOMEM) || (avctx->err_recognition & AV_EF_EXPLODE))
+                    return ret;
+            } else {
+                s->packet |= DCA_PACKET_LBR;
+            }
+        }"""
+
+    new_lbr_parse = """        // MATE_DCA_LBR_DISABLED: DTS Express (LBR) decoding is stripped.
+        if (asset && (asset->extension_mask & DCA_EXSS_LBR)) {
+            if (!(s->packet & DCA_PACKET_CORE)) {
+                av_log(avctx, AV_LOG_WARNING,
+                       "DTS Express LBR decoding is disabled in this build\\n");
+                return AVERROR_PATCHWELCOME;
+            }
+        }"""
+
+    if old_lbr_parse not in dcadec:
+        raise SystemExit(f"ERROR: could not locate ff_dca_lbr_parse block in {dcadec_path}")
+    dcadec = dcadec.replace(old_lbr_parse, new_lbr_parse, 1)
+
+    old_lbr_filter = """    if (s->packet & DCA_PACKET_LBR) {
+        if ((ret = ff_dca_lbr_filter_frame(&s->lbr, frame)) < 0)
+            return ret;
+    } else if (s->packet & DCA_PACKET_CORE) {"""
+
+    new_lbr_filter = """    if (s->packet & DCA_PACKET_CORE) {"""
+
+    if old_lbr_filter not in dcadec:
+        raise SystemExit(f"ERROR: could not locate ff_dca_lbr_filter_frame block in {dcadec_path}")
+    dcadec = dcadec.replace(old_lbr_filter, new_lbr_filter, 1)
+
+    for snippet in [
+        "    ff_dca_lbr_flush(&s->lbr);\n",
+        "    ff_dca_lbr_close(&s->lbr);\n",
+        "    ff_dca_lbr_init_tables();\n",
+        "    if (ff_dca_lbr_init(&s->lbr) < 0)\n        return AVERROR(ENOMEM);\n\n",
+    ]:
+        if snippet not in dcadec:
+            raise SystemExit(f"ERROR: could not locate expected LBR snippet {snippet!r} in {dcadec_path}")
+        dcadec = dcadec.replace(snippet, "", 1)
+    changed = True
+
+if changed:
     with open(dcadec_path, "w", encoding="utf-8") as f:
         f.write(dcadec)
 PY
 }
 
-patch_disable_dca_xll
+patch_disable_dca_extensions
 
 assert_config_value() {
   local abi="$1"
@@ -332,10 +401,11 @@ assert_config_absent_or_zero() {
   echo "    [OK] ${key}=0"
 }
 
-verify_dca_xll_stripped() {
+verify_dca_extensions_stripped() {
   local abi="$1"
   local build_dir="$2"
   local dca_xll_obj="$build_dir/libavcodec/dca_xll.o"
+  local dca_lbr_obj="$build_dir/libavcodec/dca_lbr.o"
   local dcadec_obj="$build_dir/libavcodec/dcadec.o"
   local unstripped_so="$build_dir/libavcodec/libavcodec.so"
 
@@ -345,6 +415,12 @@ verify_dca_xll_stripped() {
   fi
   echo "    [OK] dca_xll.o absent"
 
+  if [[ -e "$dca_lbr_obj" ]]; then
+    echo "ERROR [${abi}]: ${dca_lbr_obj} was unexpectedly compiled" >&2
+    exit 1
+  fi
+  echo "    [OK] dca_lbr.o absent"
+
   local nm_dcadec
   nm_dcadec="$("$LLVM_NM" "$dcadec_obj")"
   if grep -qE "ff_dca_xll_(parse|filter_frame|flush|close)" <<<"$nm_dcadec"; then
@@ -353,16 +429,23 @@ verify_dca_xll_stripped() {
   fi
   echo "    [OK] dcadec.o has no ff_dca_xll_* references"
 
+  if grep -qE "ff_dca_lbr_(init|init_tables|parse|filter_frame|flush|close)" <<<"$nm_dcadec"; then
+    echo "ERROR [${abi}]: dcadec.o still references ff_dca_lbr_* symbols" >&2
+    exit 1
+  fi
+  echo "    [OK] dcadec.o has no ff_dca_lbr_* references"
+
   local nm_so
   nm_so="$("$LLVM_NM" "$unstripped_so")"
   local sym
-  for sym in ff_dca_xll_parse ff_dca_xll_filter_frame ff_dca_xll_flush ff_dca_xll_close; do
+  for sym in ff_dca_xll_parse ff_dca_xll_filter_frame ff_dca_xll_flush ff_dca_xll_close \
+             ff_dca_lbr_init ff_dca_lbr_init_tables ff_dca_lbr_parse ff_dca_lbr_filter_frame ff_dca_lbr_flush ff_dca_lbr_close; do
     if grep -qE "[[:space:]]${sym}$" <<<"$nm_so"; then
       echo "ERROR [${abi}]: unstripped libavcodec.so still contains ${sym}" >&2
       exit 1
     fi
   done
-  echo "    [OK] libavcodec.so excludes ff_dca_xll_{parse,filter_frame,flush,close}"
+  echo "    [OK] libavcodec.so excludes ff_dca_xll_* and ff_dca_lbr_*"
 
   for sym in ff_dca_core_parse ff_dca_core_filter_frame ff_dca_decoder; do
     if ! grep -qE "[[:space:]]${sym}$" <<<"$nm_so"; then
@@ -483,6 +566,7 @@ build_abi() {
       --enable-avcodec \
       --enable-swresample \
       --disable-symver \
+      --disable-stripping \
       --extra-cflags="$extra_cflags" \
       --extra-ldflags="$extra_ldflags" \
       "${extra_opts[@]+"${extra_opts[@]}"}" \
@@ -514,10 +598,10 @@ build_abi() {
   assert_config_value "$abi" "CONFIG_VORBIS_DECODER" "1" "$build_dir"
   assert_config_value "$abi" "CONFIG_ALAC_DECODER" "1" "$build_dir"
   assert_config_value "$abi" "CONFIG_MP3_DECODER" "1" "$build_dir"
-  assert_config_value "$abi" "CONFIG_AAC_DECODER" "1" "$build_dir"
+  assert_config_value "$abi" "CONFIG_AAC_DECODER" "0" "$build_dir"
 
-  echo "==> Verifying DTS-HD XLL (dca_xll) is stripped and Core DTS remains for ${abi}"
-  verify_dca_xll_stripped "$abi" "$build_dir"
+  echo "==> Verifying DTS-HD XLL (dca_xll) and DTS Express LBR (dca_lbr) are stripped and Core DTS remains for ${abi}"
+  verify_dca_extensions_stripped "$abi" "$build_dir"
 
   echo "==> Verifying 16 KB ELF LOAD alignment for ${abi}"
   local found_so=0

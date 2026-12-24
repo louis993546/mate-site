@@ -25,7 +25,7 @@
       listed below are governed by the GNU Lesser General Public License v2.1 (or later).
     </p>
 
-    <h2>2. LGPL-2.1 Dynamically Linked Libraries</h2>
+    <h2>2. LGPL-2.1 Dynamically Linked Libraries &amp; Modification Notices</h2>
     <p>
       In accordance with GNU LGPL v2.1, the following libraries are compiled and packaged as
       standalone, dynamically linked shared objects (<code>.so</code> files) for
@@ -38,28 +38,44 @@
         shared libraries (<code>libavutil.so</code>, <code>libavcodec.so</code>,
         <code>libswresample.so</code>) with <code>--disable-gpl --disable-nonfree
         --disable-version3 --enable-shared --disable-static</code>. The <code>eac3</code>,
-        <code>truehd</code>, <code>mlp</code>, and <code>ac4</code> decoders are excluded, and
-        DTS-HD MA lossless (<code>XLL</code> / <code>dca_xll.o</code>) is stripped so only
-        Core DTS (<code>dca_core.o</code>) is compiled.
+        <code>truehd</code>, <code>mlp</code>, and <code>ac4</code> decoders are excluded.
+        <br>
+        <span class="meta">Modification notice (LGPL-2.1 &sect;2(b)/&sect;4, 2026-12-24):
+        <code>libavcodec/dcadec.c</code> and <code>libavcodec/Makefile</code> are patched in
+        <code>lgpl/build-lgpl-ffmpeg.sh</code> to strip DTS-HD MA lossless (<code>XLL</code> /
+        <code>dca_xll.o</code> and <code>dca_lbr.o</code>), exclude <code>aac</code>, <code>eac3</code>, <code>truehd</code>, <code>mlp</code>, and <code>ac4</code>, and enforce Core DTS (<code>dca_core.o</code>, <code>core_only=1</code>) decoding only.</span>
       </li>
       <li>
         <strong>FriBidi <code>1.0.18</code></strong> (GNU LGPL v2.1+) — Built and linked as a
         standalone shared library (<code>libfribidi.so</code>). It is not statically linked
         into <code>libass.so</code>.
+        <br>
+        <span class="meta">Modification notice (LGPL-2.1 &sect;2(b)/&sect;4, 2026-12-24):
+        <code>lib/meson.build</code> is patched in <code>lgpl/build-libass.sh</code> to strip
+        the library soversion so Meson emits an unversioned Android SONAME
+        (<code>libfribidi.so</code>).</span>
       </li>
     </ul>
 
     <h2>3. Build Scripts &amp; Reproducibility</h2>
     <p>
       The exact Android NDK cross-compile scripts used to produce these shared libraries are
-      published in this site's <a href="lgpl/README.md"><code>lgpl/</code></a> directory:
+      published in this site's <a href="lgpl/README.md"><code>lgpl/</code></a> directory, and
+      the full verbatim license text is available in
+      <a href="lgpl/COPYING.LESSER"><code>lgpl/COPYING.LESSER</code></a>:
     </p>
     <ul>
       <li><a href="lgpl/build-lgpl-ffmpeg.sh"><code>lgpl/build-lgpl-ffmpeg.sh</code></a> — FFmpeg <code>7.1.6</code> (LGPL-2.1+)</li>
       <li><a href="lgpl/build-libass.sh"><code>lgpl/build-libass.sh</code></a> — FriBidi <code>1.0.18</code> (LGPL-2.1+), libass <code>0.17.5</code> (ISC), HarfBuzz <code>15.2.0</code> (MIT), and FreeType <code>2.15.0</code> (FTL)</li>
+      <li><a href="lgpl/COPYING.LESSER"><code>lgpl/COPYING.LESSER</code></a> — Official GNU Lesser General Public License v2.1 text</li>
     </ul>
 
-    <h2>4. Pinned Upstream Sources &amp; SHA-256 Checksums</h2>
+    <h2>4. Corresponding Source Mirror, Pinned Tarballs &amp; SHA-256 Checksums</h2>
+    <p>
+      To satisfy LGPL-2.1 &sect;6 independent of upstream URL availability, Mate mirrors the
+      pinned LGPL-2.1 source tarballs directly on GitHub Releases:
+      <a href="https://github.com/louis993546/mate-site/releases/tag/lgpl-deps-e11a7ac2acef">github.com/louis993546/mate-site/releases/tag/lgpl-deps-e11a7ac2acef</a>.
+    </p>
     <p>
       All upstream source tarballs are pinned by version and verified with SHA-256 checksums
       during builds:
@@ -103,11 +119,17 @@
       </li>
     </ul>
 
-    <h2>5. Corresponding Source Requests &amp; Contact</h2>
+    <h2>5. User Rights, Corresponding Source Requests &amp; Contact</h2>
+    <p>
+      In accordance with GNU LGPL v2.1 &sect;6, you are permitted to modify the LGPL-licensed
+      libraries listed above for your own use and to reverse engineer Mate for debugging such
+      modifications.
+    </p>
     <p>
       For full source archives or questions regarding Mate's LGPL-2.1 compliance, contact:
       <a href="mailto:louis993546+mate@gmail.com">louis993546+mate@gmail.com</a>.
-      You can review the full text of the GNU Lesser General Public License v2.1 at
+      You can review the full text of the GNU Lesser General Public License v2.1 locally at
+      <a href="lgpl/COPYING.LESSER"><code>lgpl/COPYING.LESSER</code></a> or at
       <a href="https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html">gnu.org/licenses/old-licenses/lgpl-2.1.html</a>.
     </p>
 

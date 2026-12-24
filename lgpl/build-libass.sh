@@ -13,8 +13,9 @@
 #                            (NOT statically linked into libass.so)
 #
 #   Static archive symbols from FreeType and HarfBuzz are excluded from
-#   libass.so's dynamic symbol table via -Wl,--exclude-libs,ALL while libass.so
-#   keeps an explicit DT_NEEDED entry for libfribidi.so.
+#   libass.so's dynamic symbol table via
+#   -Wl,--exclude-libs,libfreetype.a -Wl,--exclude-libs,libharfbuzz.a while
+#   libass.so keeps an explicit DT_NEEDED entry for libfribidi.so.
 #
 # Usage:
 #   scripts/native/build-libass.sh
@@ -49,12 +50,16 @@ LIBASS_TARBALL="libass-${LIBASS_VERSION}.tar.xz"
 LIBASS_URL="https://github.com/libass/libass/releases/download/${LIBASS_VERSION}/${LIBASS_TARBALL}"
 LIBASS_SHA256="2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc"
 
+TMP_BASE="${TMPDIR:-/tmp}"
+TMP_BASE="${TMP_BASE%/}"
+
 API_LEVEL="${API_LEVEL:-26}"
 ABIS="${ABIS:-arm64-v8a armeabi-v7a}"
-WORK_DIR="${WORK_DIR:-/private/var/folders/b_/pppmlngs3bl29wq_8sszhcs00000gn/T/opencode/libass-build}"
-OUT_DIR="${OUT_DIR:-/private/var/folders/b_/pppmlngs3bl29wq_8sszhcs00000gn/T/opencode/libass-out}"
+WORK_DIR="${WORK_DIR:-$TMP_BASE/mate-libass-build}"
+OUT_DIR="${OUT_DIR:-$TMP_BASE/mate-libass-out}"
 
-DEFAULT_NDK="/Users/louis/Library/Android/sdk/ndk/30.0.16248370"
+DEFAULT_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+DEFAULT_NDK="${DEFAULT_SDK:+$DEFAULT_SDK/ndk/30.0.16248370}"
 ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$DEFAULT_NDK}}"
 
 if [[ ! -d "$ANDROID_NDK_HOME" ]]; then
@@ -421,10 +426,10 @@ PY
   make -C "$libass_build" install
 
   # Copy only the two runtime shared libraries as regular files (no symlinks).
+  # Retain .symtab so AGP ndk.debugSymbolLevel = "SYMBOL_TABLE" can upload symbols;
+  # AGP strips APKs during packaging.
   cp -L "$prefix_dir/lib/libfribidi.so" "$abi_out_dir/libfribidi.so"
   cp -L "$prefix_dir/lib/libass.so" "$abi_out_dir/libass.so"
-
-  "$LLVM_STRIP" --strip-unneeded "$abi_out_dir/libfribidi.so" "$abi_out_dir/libass.so"
 
   echo ""
   echo "==> [${abi}] Verifying LGPL dynamic linking & 16 KB ELF LOAD alignment"
