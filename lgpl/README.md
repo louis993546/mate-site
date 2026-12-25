@@ -4,10 +4,10 @@ This directory contains the exact reproducible Android NDK cross-compile scripts
 
 ## Included Scripts
 
-- `build-lgpl-ffmpeg.sh` — Builds decoder-only LGPL-2.1 shared libraries (`libavutil.so`, `libavcodec.so`, `libswresample.so`) for `arm64-v8a` and `armeabi-v7a` with 16 KB ELF page alignment.
+- `build-lgpl-ffmpeg.sh` — Builds decoder-only LGPL-2.1 shared libraries (`libavutil.so`, `libavcodec.so`, `libswresample.so`) for `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` with 16 KB ELF page alignment.
   - Configured with `--disable-gpl --disable-nonfree --disable-version3 --enable-shared --disable-static`.
-  - Excludes `eac3`, `truehd`, `mlp`, and `ac4` decoders.
-  - Patches out DTS-HD MA lossless (`XLL` / `dca_xll.o`) so only Core DTS (`dca_core.o`) is compiled into `libavcodec.so`.
+  - Excludes `aac`, `eac3`, `truehd`, `mlp`, and `ac4` decoders.
+  - Patches out DTS-HD MA lossless (`dca_xll.o`) and DTS Express (`dca_lbr.o`), and sets `core_only=1` at runtime so only Core DTS (`dca_core.o`) is active.
 - `build-libass.sh` — Builds `libfribidi.so` (LGPL-2.1+, dynamically linked) and `libass.so` (ISC, with static HarfBuzz MIT & FreeType FTL archives whose symbols are hidden via `-Wl,--exclude-libs,libfreetype.a -Wl,--exclude-libs,libharfbuzz.a`).
 
 ## Pinned Upstream Source Tarballs (Mirror as GitHub Release Assets)

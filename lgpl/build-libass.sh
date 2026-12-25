@@ -2,8 +2,8 @@
 # Reproducible LGPL/commercial-safe libass subtitle stack cross-compile script
 # for Android (NDK).
 #
-# Builds shared libraries (libfribidi.so, libass.so) for arm64-v8a and
-# armeabi-v7a with 16 KB ELF page alignment.
+# Builds shared libraries (libfribidi.so, libass.so) for arm64-v8a,
+# armeabi-v7a, x86, and x86_64 with 16 KB ELF page alignment.
 #
 # LICENSING NOTES:
 #   - libass    (ISC)      — built as shared library libass.so
@@ -25,7 +25,7 @@
 #   WORK_DIR           Scratch dir for source download & builds
 #   OUT_DIR            Output dir receiving <abi>/*.so files
 #   API_LEVEL          Android API level (default: 26)
-#   ABIS               Space-separated ABI list (default: "arm64-v8a armeabi-v7a")
+#   ABIS               Space-separated ABI list (default: "arm64-v8a armeabi-v7a x86 x86_64")
 #   JOBS               Parallel ninja jobs (default: host CPU count)
 
 set -euo pipefail
@@ -54,7 +54,7 @@ TMP_BASE="${TMPDIR:-/tmp}"
 TMP_BASE="${TMP_BASE%/}"
 
 API_LEVEL="${API_LEVEL:-26}"
-ABIS="${ABIS:-arm64-v8a armeabi-v7a}"
+ABIS="${ABIS:-arm64-v8a armeabi-v7a x86 x86_64}"
 WORK_DIR="${WORK_DIR:-$TMP_BASE/mate-libass-build}"
 OUT_DIR="${OUT_DIR:-$TMP_BASE/mate-libass-out}"
 
@@ -298,6 +298,24 @@ build_abi() {
       cxx="$TOOLCHAIN/bin/armv7a-linux-androideabi${API_LEVEL}-clang++"
       extra_cflags=", '-march=armv7-a', '-mfloat-abi=softfp', '-mfpu=neon'"
       extra_cflags_str=" -march=armv7-a -mfloat-abi=softfp -mfpu=neon"
+      ;;
+    x86)
+      cpu_family="x86"
+      cpu="i686"
+      host_triple="i686-linux-android"
+      cc="$TOOLCHAIN/bin/i686-linux-android${API_LEVEL}-clang"
+      cxx="$TOOLCHAIN/bin/i686-linux-android${API_LEVEL}-clang++"
+      extra_cflags=""
+      extra_cflags_str=""
+      ;;
+    x86_64)
+      cpu_family="x86_64"
+      cpu="x86_64"
+      host_triple="x86_64-linux-android"
+      cc="$TOOLCHAIN/bin/x86_64-linux-android${API_LEVEL}-clang"
+      cxx="$TOOLCHAIN/bin/x86_64-linux-android${API_LEVEL}-clang++"
+      extra_cflags=""
+      extra_cflags_str=""
       ;;
     *)
       echo "ERROR: Unsupported ABI: $abi" >&2

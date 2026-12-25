@@ -2,7 +2,7 @@
 # Reproducible LGPL-2.1 FFmpeg cross-compile script for Android (NDK).
 #
 # Builds decoder-only shared libraries (libavutil, libavcodec, libswresample)
-# for arm64-v8a and armeabi-v7a with 16 KB ELF page alignment.
+# for arm64-v8a, armeabi-v7a, x86, and x86_64 with 16 KB ELF page alignment.
 #
 # LICENSING & PATENT NOTES:
 #   - Configured strictly as LGPL-2.1 (--disable-gpl --disable-nonfree
@@ -28,7 +28,7 @@
 #   WORK_DIR           Scratch dir for source download & builds
 #   OUT_DIR            Output dir receiving <abi>/*.so files
 #   API_LEVEL          Android API level (default: 26)
-#   ABIS               Space-separated ABI list (default: "arm64-v8a armeabi-v7a")
+#   ABIS               Space-separated ABI list (default: "arm64-v8a armeabi-v7a x86 x86_64")
 #   JOBS               Parallel make jobs (default: host CPU count)
 
 set -euo pipefail
@@ -42,7 +42,7 @@ TMP_BASE="${TMPDIR:-/tmp}"
 TMP_BASE="${TMP_BASE%/}"
 
 API_LEVEL="${API_LEVEL:-26}"
-ABIS="${ABIS:-arm64-v8a armeabi-v7a}"
+ABIS="${ABIS:-arm64-v8a armeabi-v7a x86 x86_64}"
 WORK_DIR="${WORK_DIR:-$TMP_BASE/mate-lgpl-ffmpeg-build}"
 OUT_DIR="${OUT_DIR:-$TMP_BASE/mate-lgpl-ffmpeg-out}"
 
@@ -515,6 +515,28 @@ build_abi() {
       cxx="$TOOLCHAIN/bin/armv7a-linux-androideabi${API_LEVEL}-clang++"
       extra_cflags="-O2 -fPIC -march=armv7-a -mfloat-abi=softfp -mfpu=neon"
       extra_opts+=("--enable-neon")
+      ;;
+    x86)
+      arch="x86"
+      cpu="i686"
+      cc="$TOOLCHAIN/bin/i686-linux-android${API_LEVEL}-clang"
+      cxx="$TOOLCHAIN/bin/i686-linux-android${API_LEVEL}-clang++"
+      extra_cflags="-O2 -fPIC"
+      # Disable hand-written x86 asm on 32-bit Android to avoid DT_TEXTREL (rejected on API 23+).
+      extra_opts+=("--disable-asm")
+      ;;
+    x86_64)
+      arch="x86_64"
+      cpu="x86-64"
+      cc="$TOOLCHAIN/bin/x86_64-linux-android${API_LEVEL}-clang"
+      cxx="$TOOLCHAIN/bin/x86_64-linux-android${API_LEVEL}-clang++"
+      extra_cflags="-O2 -fPIC"
+      if command -v nasm >/dev/null 2>&1; then
+        extra_opts+=("--x86asmexe=$(command -v nasm)")
+      else
+        echo "ERROR: nasm is required to build x86_64 FFmpeg assembly. Install nasm (e.g., brew install nasm)." >&2
+        exit 1
+      fi
       ;;
     *)
       echo "ERROR: Unsupported ABI: $abi" >&2
